@@ -5,9 +5,10 @@ import { Swords, CheckCircle2, AlertOctagon, Zap, RotateCcw, Video } from "lucid
 
 interface RaceModeProps {
   baseConfig: SimConfig;
+  onExit?: () => void;
 }
 
-export const RaceMode: React.FC<RaceModeProps> = ({ baseConfig }) => {
+export const RaceMode: React.FC<RaceModeProps> = ({ baseConfig, onExit }) => {
   // Dual simulations running side-by-side on the exact same stream
   const [simCPU, setSimCPU] = useState<Simulation>(() => {
     return new Simulation({
@@ -90,11 +91,19 @@ export const RaceMode: React.FC<RaceModeProps> = ({ baseConfig }) => {
           </button>
           <button
             onClick={handleRestartRace}
-            className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5"
+            className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw size={14} />
             <span>RESTART</span>
           </button>
+          {onExit && (
+            <button
+              onClick={onExit}
+              className="text-xs py-2 px-3 rounded-lg font-mono font-bold border-2 border-[#171717] bg-[#FFFFFF] hover:bg-[#F5F5F0] shadow-[2px_2px_0_#171717] cursor-pointer"
+            >
+              EXIT RACE
+            </button>
+          )}
         </div>
       </div>
 
