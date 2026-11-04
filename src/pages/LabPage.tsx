@@ -5,10 +5,12 @@ import { Controls } from "../components/lab/Controls";
 import { Motherboard3D } from "../components/lab/Motherboard3D";
 import { RaceMode } from "../components/lab/RaceMode";
 import { HandCheckPanel } from "../components/lab/HandCheckPanel";
-import { PerformanceImprovementCard } from "../components/lab/PerformanceImprovementCard";
+import { ChartsView } from "../components/lab/ChartsView";
+import { PipelineView } from "../components/lab/PipelineView";
+import { RewindDebugger } from "../components/lab/RewindDebugger";
 import { AutoAnalyzeTab } from "../components/lab/AutoAnalyzeTab";
 import { TestScenariosPanel } from "../components/lab/TestScenariosPanel";
-import { Cpu, BarChart3, Layers, Swords } from "lucide-react";
+import { Cpu, BarChart3, Layers, Swords, TrendingUp, GitCommit, History } from "lucide-react";
 
 type LabTab = "simulator" | "auto-analyze" | "scenarios" | "race";
 
@@ -17,6 +19,7 @@ export const LabPage: React.FC = () => {
   const simRef = useRef<Simulation>(new Simulation(DEFAULT_CONFIG));
 
   const [activeTab, setActiveTab] = useState<LabTab>("simulator");
+  const [analysisTool, setAnalysisTool] = useState<"charts" | "pipeline" | "debugger">("charts");
   const [isRunning, setIsRunning] = useState<boolean>(true);
   const [speed, setSpeed] = useState<number>(1);
   const [activePreset, setActivePreset] = useState<string>("balanced");
@@ -179,7 +182,7 @@ export const LabPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Tab 1: 3D Architecture Lab (Simulator + Hand Check Formula + Defensible Improvements) */}
+        {/* Tab 1: 3D Architecture Lab */}
         {activeTab === "simulator" && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -220,8 +223,66 @@ export const LabPage: React.FC = () => {
             {/* Hand Check / Show Working Formula Walkthrough Panel */}
             <HandCheckPanel config={config} metrics={metrics} />
 
-            {/* Defensible Architectural Improvements Card */}
-            <PerformanceImprovementCard />
+            {/* Slide 4 Components: U-Shaped AMAT, 5-Stage Pipeline, Rewind Cycle Debugger */}
+            <div className="space-y-4">
+              {/* Tool Switcher Pills */}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() => setAnalysisTool("charts")}
+                  className={`px-4 py-2.5 rounded-xl font-mono text-xs font-bold border-2 border-[#171717] flex items-center gap-2 cursor-pointer transition-all ${
+                    analysisTool === "charts"
+                      ? "bg-[#171717] text-[#D7FF38] shadow-[3px_3px_0_#2457FF]"
+                      : "bg-[#FFFFFF] text-[#171717] hover:bg-[#F5F5F0] shadow-[3px_3px_0_#171717]"
+                  }`}
+                >
+                  <TrendingUp size={15} />
+                  <span>U-Shaped AMAT & Performance Charts</span>
+                </button>
+
+                <button
+                  onClick={() => setAnalysisTool("pipeline")}
+                  className={`px-4 py-2.5 rounded-xl font-mono text-xs font-bold border-2 border-[#171717] flex items-center gap-2 cursor-pointer transition-all ${
+                    analysisTool === "pipeline"
+                      ? "bg-[#171717] text-[#D7FF38] shadow-[3px_3px_0_#2457FF]"
+                      : "bg-[#FFFFFF] text-[#171717] hover:bg-[#F5F5F0] shadow-[3px_3px_0_#171717]"
+                  }`}
+                >
+                  <GitCommit size={15} />
+                  <span>5-Stage Instruction Pipeline</span>
+                </button>
+
+                <button
+                  onClick={() => setAnalysisTool("debugger")}
+                  className={`px-4 py-2.5 rounded-xl font-mono text-xs font-bold border-2 border-[#171717] flex items-center gap-2 cursor-pointer transition-all ${
+                    analysisTool === "debugger"
+                      ? "bg-[#171717] text-[#D7FF38] shadow-[3px_3px_0_#2457FF]"
+                      : "bg-[#FFFFFF] text-[#171717] hover:bg-[#F5F5F0] shadow-[3px_3px_0_#171717]"
+                  }`}
+                >
+                  <History size={15} />
+                  <span>Rewind Cycle Debugger</span>
+                </button>
+              </div>
+
+              {/* Active Tool View connected to live simulation values */}
+              <div className="transition-all">
+                {analysisTool === "charts" && (
+                  <ChartsView currentConfig={config} />
+                )}
+                {analysisTool === "pipeline" && (
+                  <PipelineView
+                    missRatio={metrics.missRatio}
+                    missPenalty={metrics.missPenalty}
+                  />
+                )}
+                {analysisTool === "debugger" && (
+                  <RewindDebugger
+                    history={history}
+                    geometry={simRef.current.cache.geometry}
+                  />
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -234,7 +295,7 @@ export const LabPage: React.FC = () => {
           />
         )}
 
-        {/* Tab 3: Test Scenarios (3 Named Workloads with Before / After Comparison Table) */}
+        {/* Tab 3: Test Scenarios (3 Named Workloads with Before / After Comparison Table & Calculation Walkthroughs) */}
         {activeTab === "scenarios" && (
           <TestScenariosPanel
             onApplyPreset={handleConfigChange}
