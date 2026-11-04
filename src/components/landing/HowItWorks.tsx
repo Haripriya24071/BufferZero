@@ -3,7 +3,6 @@ import {
   Sliders,
   PlayCircle,
   BarChart3,
-  RefreshCcw,
   TrendingUp,
   GitCommit,
   History,
@@ -29,76 +28,6 @@ export const HowItWorks: React.FC = () => {
   }, []);
 
   const landingMetrics = landingSim.getMetrics();
-
-  // Interactive 8-block Cache Toy state
-  const [toyBlocks, setToyBlocks] = useState<Array<{ id: number; tag: number; status: "empty" | "hit" | "miss" }>>([
-    { id: 0, tag: 0x1A, status: "empty" },
-    { id: 1, tag: 0x1B, status: "empty" },
-    { id: 2, tag: 0x2A, status: "empty" },
-    { id: 3, tag: 0x3C, status: "empty" },
-    { id: 4, tag: 0x4D, status: "empty" },
-    { id: 5, tag: 0x5E, status: "empty" },
-    { id: 6, tag: 0x6F, status: "empty" },
-    { id: 7, tag: 0x70, status: "empty" },
-  ]);
-
-  const [toyStats, setToyStats] = useState<{ hits: number; misses: number; lastAction: string }>({
-    hits: 0,
-    misses: 0,
-    lastAction: "Click any memory block below to simulate a hardware cache access!",
-  });
-
-  const handleBlockClick = (index: number) => {
-    setToyBlocks((prev) => {
-      const next = [...prev];
-      const block = next[index];
-
-      // If already cached, it's a HIT!
-      if (block.status === "hit") {
-        setToyStats((s) => ({
-          ...s,
-          hits: s.hits + 1,
-          lastAction: `Block #${index} [Tag 0x${block.tag.toString(16).toUpperCase()}] HIT in cache! Serviced in 1 cycle.`,
-        }));
-        return next;
-      }
-
-      // If empty or miss, simulate miss followed by cache fill
-      const isMiss = block.status === "empty";
-      block.status = isMiss ? "miss" : "hit";
-
-      setToyStats((s) => ({
-        ...s,
-        misses: isMiss ? s.misses + 1 : s.misses,
-        hits: !isMiss ? s.hits + 1 : s.hits,
-        lastAction: isMiss
-          ? `Block #${index} MISSED! Fetched from DRAM (+112 cycles). Block is now cached.`
-          : `Block #${index} HIT in cache!`,
-      }));
-
-      // Turn into cached hit line after brief visual delay
-      if (isMiss) {
-        setTimeout(() => {
-          setToyBlocks((curr) => {
-            const updated = [...curr];
-            updated[index].status = "hit";
-            return updated;
-          });
-        }, 300);
-      }
-
-      return next;
-    });
-  };
-
-  const handleResetToy = () => {
-    setToyBlocks(toyBlocks.map((b) => ({ ...b, status: "empty" })));
-    setToyStats({
-      hits: 0,
-      misses: 0,
-      lastAction: "Cache cleared. Click any memory block to begin.",
-    });
-  };
 
   const steps = [
     {
@@ -126,9 +55,6 @@ export const HowItWorks: React.FC = () => {
       icon: TrendingUp,
     },
   ];
-
-  const totalAccesses = toyStats.hits + toyStats.misses;
-  const toyHitRatio = totalAccesses > 0 ? Math.round((toyStats.hits / totalAccesses) * 100) : 0;
 
   return (
     <section id="how-it-works" className="py-20 md:py-28 px-4 md:px-8 bg-[#FFFFFF] border-b-2 border-[#171717]">
@@ -261,73 +187,6 @@ export const HowItWorks: React.FC = () => {
             {analysisTab === "handcheck" && (
               <HandCheckPanel config={DEFAULT_CONFIG} metrics={landingMetrics} />
             )}
-          </div>
-        </div>
-
-        {/* Interactive Cache Toy */}
-        <div className="bg-[#FFFFFF] border-3 border-[#171717] p-6 md:p-8 rounded-xl shadow-[8px_8px_0_#171717] max-w-4xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b-2 border-[#171717]/10">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 bg-[#D7FF38] border border-[#171717] rounded-full"></span>
-                <h4 className="font-display text-lg text-[#171717]">Interactive Cache Toy</h4>
-              </div>
-              <p className="text-xs font-mono text-[#5A6372] mt-0.5">
-                Click any line block to simulate memory lookup behavior (Hit vs Miss)
-              </p>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="font-mono text-xs flex items-center gap-3">
-                <span className="text-[#171717]">
-                  Hits: <strong className="text-[#171717] bg-[#D7FF38] px-1.5 py-0.5 rounded border border-[#171717]">{toyStats.hits}</strong>
-                </span>
-                <span className="text-[#171717]">
-                  Misses: <strong className="text-white bg-[#FF3B30] px-1.5 py-0.5 rounded border border-[#171717]">{toyStats.misses}</strong>
-                </span>
-                <span className="text-[#171717] font-bold">
-                  Ratio: {toyHitRatio}%
-                </span>
-              </div>
-
-              <button
-                onClick={handleResetToy}
-                className="p-1.5 bg-[#F5F5F0] hover:bg-[#EBEBE6] border border-[#171717] rounded text-[#171717] transition-colors"
-                title="Reset Cache Toy"
-              >
-                <RefreshCcw size={16} />
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-3 mb-6">
-            {toyBlocks.map((b, idx) => (
-              <button
-                key={b.id}
-                onClick={() => handleBlockClick(idx)}
-                className={`h-20 rounded-lg border-2 border-[#171717] font-mono flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shadow-[3px_3px_0_#171717] active:translate-y-0.5 ${
-                  b.status === "hit"
-                    ? "bg-[#D7FF38] text-[#171717]"
-                    : b.status === "miss"
-                    ? "bg-[#FF3B30] text-white"
-                    : "bg-[#F5F5F0] hover:bg-[#EBEBE6] text-[#5A6372]"
-                }`}
-              >
-                <span className="text-[10px] opacity-75">#{b.id}</span>
-                <span className="text-xs font-bold">0x{b.tag.toString(16).toUpperCase()}</span>
-                <span className="text-[9px] uppercase font-bold tracking-wider">
-                  {b.status}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <div className="p-3 bg-[#171717] text-white rounded font-mono text-xs flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#D7FF38] animate-pulse"></span>
-              <span className="text-[#EBEBE6]">{toyStats.lastAction}</span>
-            </div>
-            <span className="text-[10px] text-[#A3A3A3] hidden sm:inline">LRU Replacement</span>
           </div>
         </div>
       </div>
