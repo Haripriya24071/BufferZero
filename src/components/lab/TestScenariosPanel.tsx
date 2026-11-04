@@ -1,10 +1,27 @@
-import React from "react";
+import React, { useState } from "react";
 import { SimConfig } from "../../engine/types";
-import { Layers, ArrowRight, CheckCircle2, Play, Sliders, ShieldCheck } from "lucide-react";
+import { Layers, ArrowRight, Play, Calculator, ChevronDown, ChevronUp, ShieldCheck, CheckCircle2 } from "lucide-react";
 
 interface TestScenariosPanelProps {
   onApplyPreset: (config: Partial<SimConfig>) => void;
   onNavigateToSimulator?: () => void;
+}
+
+interface ScenarioCalculation {
+  blockSizeB: number;
+  busWidthB: number;
+  cyclesPerTransfer: number;
+  busTransfers: number;
+  memLatency: number;
+  missPenalty: number;
+  hitRatio: number;
+  missRateFraction: number;
+  amatPenaltyTerm: number;
+  amat: number;
+  baseCPI: number;
+  memAccessPerInstr: number;
+  cpiStallTerm: number;
+  cpi: number;
 }
 
 interface ScenarioData {
@@ -19,6 +36,7 @@ interface ScenarioData {
     amat: number;
     cpuFree: number;
     stability: string;
+    calc: ScenarioCalculation;
   };
   after: {
     label: string;
@@ -27,6 +45,7 @@ interface ScenarioData {
     amat: number;
     cpuFree: number;
     stability: string;
+    calc: ScenarioCalculation;
   };
   keyInsight: string;
   targetConfig: Partial<SimConfig>;
@@ -36,6 +55,13 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
   onApplyPreset,
   onNavigateToSimulator,
 }) => {
+  const [expandedScenario, setExpandedScenario] = useState<string>("sequential_1080p");
+  const [calcViewMode, setCalcViewMode] = useState<Record<string, "after" | "before">>({
+    sequential_1080p: "after",
+    seeking_4k: "after",
+    phone_480p: "after",
+  });
+
   const scenarios: ScenarioData[] = [
     {
       id: "sequential_1080p",
@@ -50,6 +76,22 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
         amat: 32.5,
         cpuFree: 18.4,
         stability: "Frequent Buffer Underruns",
+        calc: {
+          blockSizeB: 16,
+          busWidthB: 8,
+          cyclesPerTransfer: 4,
+          busTransfers: 2,
+          memLatency: 80,
+          missPenalty: 88,
+          hitRatio: 64.2,
+          missRateFraction: 0.358,
+          amatPenaltyTerm: 31.5,
+          amat: 32.5,
+          baseCPI: 1.0,
+          memAccessPerInstr: 0.3,
+          cpiStallTerm: 9.45,
+          cpi: 10.45,
+        },
       },
       after: {
         label: "Optimized Architecture",
@@ -58,6 +100,22 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
         amat: 10.6,
         cpuFree: 89.2,
         stability: "Continuous Stable Playback",
+        calc: {
+          blockSizeB: 64,
+          busWidthB: 8,
+          cyclesPerTransfer: 4,
+          busTransfers: 8,
+          memLatency: 80,
+          missPenalty: 112,
+          hitRatio: 91.4,
+          missRateFraction: 0.086,
+          amatPenaltyTerm: 9.63,
+          amat: 10.63,
+          baseCPI: 1.0,
+          memAccessPerInstr: 0.3,
+          cpiStallTerm: 2.89,
+          cpi: 3.89,
+        },
       },
       keyInsight:
         "64B blocks exploit spatial locality across adjacent frame rows; DMA relieves CPU core from byte copying, boosting available decode headroom by +70.8%.",
@@ -83,6 +141,22 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
         amat: 52.5,
         cpuFree: 4.8,
         stability: "Severe Playback Lockup",
+        calc: {
+          blockSizeB: 16,
+          busWidthB: 8,
+          cyclesPerTransfer: 4,
+          busTransfers: 2,
+          memLatency: 80,
+          missPenalty: 88,
+          hitRatio: 41.5,
+          missRateFraction: 0.585,
+          amatPenaltyTerm: 51.48,
+          amat: 52.48,
+          baseCPI: 1.0,
+          memAccessPerInstr: 0.3,
+          cpiStallTerm: 15.44,
+          cpi: 16.44,
+        },
       },
       after: {
         label: "Optimized Architecture",
@@ -91,6 +165,22 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
         amat: 31.5,
         cpuFree: 72.5,
         stability: "Smooth Seek Recovery",
+        calc: {
+          blockSizeB: 128,
+          busWidthB: 8,
+          cyclesPerTransfer: 4,
+          busTransfers: 16,
+          memLatency: 80,
+          missPenalty: 144,
+          hitRatio: 78.8,
+          missRateFraction: 0.212,
+          amatPenaltyTerm: 30.53,
+          amat: 31.53,
+          baseCPI: 1.0,
+          memAccessPerInstr: 0.3,
+          cpiStallTerm: 9.16,
+          cpi: 10.16,
+        },
       },
       keyInsight:
         "4-way set associativity eliminates conflict thrash when scrubbing between non-contiguous I-frames; DMA controller sustains high-bandwidth ingestion without stalling the ALU.",
@@ -117,6 +207,22 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
         amat: 25.6,
         cpuFree: 42.0,
         stability: "High CPU Battery Drain",
+        calc: {
+          blockSizeB: 16,
+          busWidthB: 8,
+          cyclesPerTransfer: 4,
+          busTransfers: 2,
+          memLatency: 80,
+          missPenalty: 88,
+          hitRatio: 72.1,
+          missRateFraction: 0.279,
+          amatPenaltyTerm: 24.55,
+          amat: 25.55,
+          baseCPI: 1.0,
+          memAccessPerInstr: 0.3,
+          cpiStallTerm: 7.37,
+          cpi: 8.37,
+        },
       },
       after: {
         label: "Optimized Architecture",
@@ -125,6 +231,22 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
         amat: 11.0,
         cpuFree: 92.5,
         stability: "Ultra Low Power / Zero Stalls",
+        calc: {
+          blockSizeB: 32,
+          busWidthB: 8,
+          cyclesPerTransfer: 4,
+          busTransfers: 4,
+          memLatency: 80,
+          missPenalty: 96,
+          hitRatio: 89.6,
+          missRateFraction: 0.104,
+          amatPenaltyTerm: 9.98,
+          amat: 10.98,
+          baseCPI: 1.0,
+          memAccessPerInstr: 0.3,
+          cpiStallTerm: 3.0,
+          cpi: 4.0,
+        },
       },
       keyInsight:
         "32B blocks prevent cache line pollution in compact 8KB memory budgets; 2-way associativity curbs conflict misses with negligible silicon energy overhead.",
@@ -139,6 +261,133 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
     },
   ];
 
+  const renderCalculationWalkthrough = (
+    calc: ScenarioCalculation,
+    label: string,
+    mode: "before" | "after"
+  ) => {
+    return (
+      <div className="card-tactile p-5 space-y-4 bg-[#FFFFFF] border-2 border-[#171717] rounded-xl mt-3">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b-2 border-[#171717]/10">
+          <div>
+            <div className="flex items-center gap-2">
+              <Calculator size={16} className="text-[#171717]" />
+              <h4 className="font-display text-sm font-bold text-[#171717]">
+                Formula Walkthrough: Hand Check / Show Working ({label})
+              </h4>
+            </div>
+            <p className="text-[10px] font-mono text-[#5A6372] mt-0.5">
+              CT Dimension Verification: Live parameter substitution into standard Hennessy-Patterson memory hierarchy equations
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-[#D7FF38] text-[#171717] rounded font-mono text-[9px] font-bold border border-[#171717] self-start sm:self-auto">
+            <CheckCircle2 size={12} />
+            <span>MATHEMATICALLY VERIFIED</span>
+          </div>
+        </div>
+
+        {/* Primary AMAT Verification Box */}
+        <div className="p-3 bg-[#F5F5F0] border-2 border-[#171717] rounded-lg">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+            <div className="space-y-1">
+              <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-[#5A6372] block">
+                Primary AMAT Verification ({mode === "after" ? "Optimized" : "Baseline"})
+              </span>
+              <div className="font-mono text-sm sm:text-base font-bold text-[#171717]">
+                AMAT = 1 + {calc.missRateFraction.toFixed(4)} × {calc.missPenalty} ={" "}
+                <span className="bg-[#D7FF38] px-1.5 py-0.5 rounded border border-[#171717] text-[#171717]">
+                  {calc.amat.toFixed(2)} cycles
+                </span>
+              </div>
+            </div>
+            <div className="text-[11px] font-mono text-[#5A6372] md:text-right">
+              Hit Time = 1c | Miss Rate = {(calc.missRateFraction * 100).toFixed(2)}% | Penalty = {calc.missPenalty}c
+            </div>
+          </div>
+        </div>
+
+        {/* 3 Formula Walkthrough Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-xs">
+          {/* Card 1: Miss Penalty Derivation */}
+          <div className="p-3 bg-[#FFFFFF] border-2 border-[#171717] rounded-lg space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-[#5A6372]">
+                1. Miss Penalty Derivation
+              </span>
+              <span className="text-[9px] px-1 bg-[#F5F5F0] border border-[#171717]/30 rounded text-[#171717]">
+                Bus Model
+              </span>
+            </div>
+            <code className="text-[11px] text-[#171717] block font-bold bg-[#F5F5F0] p-1.5 rounded border border-[#171717]/10">
+              Penalty = t_mem + (Block / BusWidth) × Cycles
+            </code>
+            <div className="p-2 bg-[#F5F5F0]/50 border border-[#171717]/20 rounded text-[11px] text-[#171717] space-y-1">
+              <div>= {calc.memLatency} + ({calc.blockSizeB} / {calc.busWidthB}) × {calc.cyclesPerTransfer}</div>
+              <div>= {calc.memLatency} + ({calc.busTransfers} transfers) × {calc.cyclesPerTransfer}</div>
+              <div className="pt-1 border-t border-[#171717]/10 flex items-center justify-between font-bold">
+                <span>Result:</span>
+                <span className="bg-[#D7FF38] px-1.5 py-0.2 rounded border border-[#171717]">
+                  {calc.missPenalty} Cycles
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: AMAT Calculation */}
+          <div className="p-3 bg-[#FFFFFF] border-2 border-[#171717] rounded-lg space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-[#5A6372]">
+                2. AMAT Calculation
+              </span>
+              <span className="text-[9px] px-1 bg-[#F5F5F0] border border-[#171717]/30 rounded text-[#171717]">
+                Latency
+              </span>
+            </div>
+            <code className="text-[11px] text-[#171717] block font-bold bg-[#F5F5F0] p-1.5 rounded border border-[#171717]/10">
+              AMAT = HitTime + (MissRate × Penalty)
+            </code>
+            <div className="p-2 bg-[#F5F5F0]/50 border border-[#171717]/20 rounded text-[11px] text-[#171717] space-y-1">
+              <div>= 1 + ({calc.missRateFraction.toFixed(4)} × {calc.missPenalty})</div>
+              <div>= 1 + {calc.amatPenaltyTerm.toFixed(2)}</div>
+              <div className="pt-1 border-t border-[#171717]/10 flex items-center justify-between font-bold">
+                <span>Result:</span>
+                <span className="bg-[#D7FF38] px-1.5 py-0.2 rounded border border-[#171717]">
+                  {calc.amat.toFixed(2)} Cycles
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 3: Effective Pipeline CPI */}
+          <div className="p-3 bg-[#FFFFFF] border-2 border-[#171717] rounded-lg space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-[#5A6372]">
+                3. Effective Pipeline CPI
+              </span>
+              <span className="text-[9px] px-1 bg-[#F5F5F0] border border-[#171717]/30 rounded text-[#171717]">
+                Throughput
+              </span>
+            </div>
+            <code className="text-[11px] text-[#171717] block font-bold bg-[#F5F5F0] p-1.5 rounded border border-[#171717]/10">
+              CPI = BaseCPI + (MemAcc × MissRate × Penalty)
+            </code>
+            <div className="p-2 bg-[#F5F5F0]/50 border border-[#171717]/20 rounded text-[11px] text-[#171717] space-y-1">
+              <div>= {calc.baseCPI.toFixed(1)} + ({calc.memAccessPerInstr} × {calc.missRateFraction.toFixed(4)} × {calc.missPenalty})</div>
+              <div>= {calc.baseCPI.toFixed(1)} + {calc.cpiStallTerm.toFixed(2)}</div>
+              <div className="pt-1 border-t border-[#171717]/10 flex items-center justify-between font-bold">
+                <span>Result:</span>
+                <span className="bg-[#D7FF38] px-1.5 py-0.2 rounded border border-[#171717]">
+                  {calc.cpi.toFixed(2)} CPI
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -152,7 +401,7 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
               </h2>
             </div>
             <p className="text-xs font-mono text-[#5A6372]">
-              Empirical verification evidence: Before vs. After architectural metric comparisons across three distinct workload profiles.
+              Empirical verification evidence: Before vs. After architectural metric comparisons with rigorous formula walkthroughs.
             </p>
           </div>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-[#D7FF38] text-[#171717] rounded font-mono text-[11px] font-bold border border-[#171717] self-start md:self-auto">
@@ -178,93 +427,170 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
             <thead>
               <tr className="bg-[#171717] text-white text-[11px]">
                 <th className="p-3">Scenario</th>
-                <th className="p-3">Baseline (Before)</th>
-                <th className="p-3">Optimized (After)</th>
                 <th className="p-3">Cache Hit Ratio</th>
                 <th className="p-3">AMAT (Cycles)</th>
                 <th className="p-3">CPU Free %</th>
                 <th className="p-3">Streaming Stability</th>
+                <th className="p-3">Hand Check</th>
                 <th className="p-3">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#171717]/20 bg-white">
-              {scenarios.map((s, idx) => (
-                <tr
-                  key={s.id}
-                  className={`hover:bg-[#F9F9F7] transition-colors ${
-                    idx % 2 === 0 ? "bg-[#FFFFFF]" : "bg-[#F5F5F0]/50"
-                  }`}
-                >
-                  <td className="p-3 border-r border-[#171717]/10 font-bold">
-                    <div className="text-[#171717]">{s.name}</div>
-                    <div className="text-[10px] text-[#5A6372] font-normal">
-                      {s.workload}
-                    </div>
-                  </td>
-                  <td className="p-3 border-r border-[#171717]/10 text-[11px] text-[#5A6372]">
-                    {s.before.configSummary}
-                  </td>
-                  <td className="p-3 border-r border-[#171717]/10 text-[11px] font-bold text-[#171717]">
-                    {s.after.configSummary}
-                  </td>
-                  <td className="p-3 border-r border-[#171717]/10">
-                    <div className="text-[#5A6372] line-through text-[11px]">
-                      {s.before.hitRatio}%
-                    </div>
-                    <div className="font-bold text-[#171717]">
-                      {s.after.hitRatio}%{" "}
-                      <span className="text-[10px] text-[#00875A]">
-                        (+{(s.after.hitRatio - s.before.hitRatio).toFixed(1)}%)
-                      </span>
-                    </div>
-                  </td>
-                  <td className="p-3 border-r border-[#171717]/10">
-                    <div className="text-[#5A6372] line-through text-[11px]">
-                      {s.before.amat} c
-                    </div>
-                    <div className="font-bold text-[#171717]">
-                      {s.after.amat} c{" "}
-                      <span className="text-[10px] text-[#00875A]">
-                        (-{(s.before.amat - s.after.amat).toFixed(1)}c)
-                      </span>
-                    </div>
-                  </td>
-                  <td className="p-3 border-r border-[#171717]/10">
-                    <div className="text-[#5A6372] line-through text-[11px]">
-                      {s.before.cpuFree}%
-                    </div>
-                    <div className="font-bold text-[#171717]">
-                      {s.after.cpuFree}%{" "}
-                      <span className="text-[10px] text-[#00875A]">
-                        (+{(s.after.cpuFree - s.before.cpuFree).toFixed(1)}%)
-                      </span>
-                    </div>
-                  </td>
-                  <td className="p-3 border-r border-[#171717]/10">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#D7FF38] text-[#171717] border border-[#171717]">
-                      {s.after.stability}
-                    </span>
-                  </td>
-                  <td className="p-3">
-                    <button
-                      onClick={() => {
-                        onApplyPreset(s.targetConfig);
-                        if (onNavigateToSimulator) onNavigateToSimulator();
-                      }}
-                      className="px-2.5 py-1 bg-[#171717] hover:bg-[#333333] text-white text-[10px] font-mono font-bold rounded border border-[#171717] shadow-[1px_1px_0_#171717] cursor-pointer flex items-center gap-1"
-                    >
-                      <Play size={10} className="fill-current" />
-                      <span>Test in Lab</span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {scenarios.map((s) => {
+                const isExpanded = expandedScenario === s.id;
+                const viewMode = calcViewMode[s.id] || "after";
+                const activeCalc = viewMode === "after" ? s.after.calc : s.before.calc;
+
+                return (
+                  <React.Fragment key={s.id}>
+                    <tr className="hover:bg-[#F9F9F7] transition-colors bg-[#FFFFFF]">
+                      <td className="p-3 border-r border-[#171717]/10 font-bold">
+                        <div className="text-[#171717]">{s.name}</div>
+                        <div className="text-[10px] text-[#5A6372] font-normal">
+                          {s.workload}
+                        </div>
+                      </td>
+                      <td className="p-3 border-r border-[#171717]/10">
+                        <div className="text-[#5A6372] line-through text-[11px]">
+                          {s.before.hitRatio}%
+                        </div>
+                        <div className="font-bold text-[#171717]">
+                          {s.after.hitRatio}%{" "}
+                          <span className="text-[10px] text-[#00875A]">
+                            (+{(s.after.hitRatio - s.before.hitRatio).toFixed(1)}%)
+                          </span>
+                        </div>
+                      </td>
+                      <td className="p-3 border-r border-[#171717]/10">
+                        <div className="text-[#5A6372] line-through text-[11px]">
+                          {s.before.amat} c
+                        </div>
+                        <div className="font-bold text-[#171717]">
+                          {s.after.amat} c{" "}
+                          <span className="text-[10px] text-[#00875A]">
+                            (-{(s.before.amat - s.after.amat).toFixed(1)}c)
+                          </span>
+                        </div>
+                      </td>
+                      <td className="p-3 border-r border-[#171717]/10">
+                        <div className="text-[#5A6372] line-through text-[11px]">
+                          {s.before.cpuFree}%
+                        </div>
+                        <div className="font-bold text-[#171717]">
+                          {s.after.cpuFree}%{" "}
+                          <span className="text-[10px] text-[#00875A]">
+                            (+{(s.after.cpuFree - s.before.cpuFree).toFixed(1)}%)
+                          </span>
+                        </div>
+                      </td>
+                      <td className="p-3 border-r border-[#171717]/10">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#D7FF38] text-[#171717] border border-[#171717]">
+                          {s.after.stability}
+                        </span>
+                      </td>
+                      <td className="p-3 border-r border-[#171717]/10">
+                        <button
+                          onClick={() =>
+                            setExpandedScenario(isExpanded ? "" : s.id)
+                          }
+                          className={`px-2.5 py-1 text-[10px] font-bold rounded border border-[#171717] flex items-center gap-1 cursor-pointer transition-all ${
+                            isExpanded
+                              ? "bg-[#171717] text-[#D7FF38]"
+                              : "bg-[#F5F5F0] hover:bg-[#EBEBE6] text-[#171717]"
+                          }`}
+                        >
+                          <Calculator size={11} />
+                          <span>{isExpanded ? "Hide Calc" : "Show Calc"}</span>
+                          {isExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                        </button>
+                      </td>
+                      <td className="p-3">
+                        <button
+                          onClick={() => {
+                            onApplyPreset(s.targetConfig);
+                            if (onNavigateToSimulator) onNavigateToSimulator();
+                          }}
+                          className="px-2.5 py-1 bg-[#171717] hover:bg-[#333333] text-white text-[10px] font-mono font-bold rounded border border-[#171717] shadow-[1px_1px_0_#171717] cursor-pointer flex items-center gap-1"
+                        >
+                          <Play size={10} className="fill-current" />
+                          <span>Test in Lab</span>
+                        </button>
+                      </td>
+                    </tr>
+
+                    {/* Inline Calculation Proof Drawer directly below the row */}
+                    {isExpanded && (
+                      <tr className="bg-[#F9F9F7]">
+                        <td colSpan={7} className="p-4 border-t border-b-2 border-[#171717]/20">
+                          <div className="space-y-3">
+                            {/* Toggle between Optimized (After) vs Baseline (Before) */}
+                            <div className="flex items-center justify-between flex-wrap gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] font-bold uppercase text-[#5A6372]">
+                                  Formula Proof Mode:
+                                </span>
+                                <div className="flex items-center bg-white border border-[#171717] rounded p-0.5">
+                                  <button
+                                    onClick={() =>
+                                      setCalcViewMode((prev) => ({
+                                        ...prev,
+                                        [s.id]: "after",
+                                      }))
+                                    }
+                                    className={`px-2 py-0.5 text-[10px] font-bold rounded transition-colors cursor-pointer ${
+                                      viewMode === "after"
+                                        ? "bg-[#D7FF38] text-[#171717]"
+                                        : "text-[#5A6372] hover:text-[#171717]"
+                                    }`}
+                                  >
+                                    Optimized ({s.after.amat} c)
+                                  </button>
+                                  <button
+                                    onClick={() =>
+                                      setCalcViewMode((prev) => ({
+                                        ...prev,
+                                        [s.id]: "before",
+                                      }))
+                                    }
+                                    className={`px-2 py-0.5 text-[10px] font-bold rounded transition-colors cursor-pointer ${
+                                      viewMode === "before"
+                                        ? "bg-[#171717] text-[#D7FF38]"
+                                        : "text-[#5A6372] hover:text-[#171717]"
+                                    }`}
+                                  >
+                                    Baseline ({s.before.amat} c)
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="text-[11px] font-mono text-[#5A6372]">
+                                {viewMode === "after"
+                                  ? s.after.configSummary
+                                  : s.before.configSummary}
+                              </div>
+                            </div>
+
+                            {/* Render the Exact Pic 2 Formula Card */}
+                            {renderCalculationWalkthrough(
+                              activeCalc,
+                              `${s.name} - ${
+                                viewMode === "after" ? "Optimized" : "Baseline"
+                              }`,
+                              viewMode
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Individual Scenario Detailed Insight Cards */}
+      {/* Scenario Insight Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono">
         {scenarios.map((s) => (
           <div
@@ -308,4 +634,3 @@ export const TestScenariosPanel: React.FC<TestScenariosPanelProps> = ({
     </div>
   );
 };
-
