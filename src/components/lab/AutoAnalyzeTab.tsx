@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
-import { SimConfig, SweepResult, AnalysisSummary } from "../../engine/types";
+import React, { useState, useRef } from "react";
+import { SimConfig, SweepResult, AnalysisSummary, BlockSizeB, TransferMode } from "../../engine/types";
 import { SweepEngine } from "../../engine/sweep";
-import { Play, CheckCircle2, Sliders, ArrowUpRight, BarChart3, ShieldCheck } from "lucide-react";
+import { Simulation } from "../../engine/simulation";
+import { Play, ArrowUpRight, BarChart3, CheckCircle2, Loader2, Sparkles } from "lucide-react";
 
 interface AutoAnalyzeTabProps {
   currentConfig: SimConfig;
@@ -9,44 +10,105 @@ interface AutoAnalyzeTabProps {
   onNavigateToSimulator?: () => void;
 }
 
+const COMBINATIONS: Array<{ blockSizeB: BlockSizeB; transferMode: TransferMode }> = [
+  { blockSizeB: 16, transferMode: "CPU" },
+  { blockSizeB: 16, transferMode: "DMA" },
+  { blockSizeB: 32, transferMode: "CPU" },
+  { blockSizeB: 32, transferMode: "DMA" },
+  { blockSizeB: 64, transferMode: "CPU" },
+  { blockSizeB: 64, transferMode: "DMA" },
+  { blockSizeB: 128, transferMode: "CPU" },
+  { blockSizeB: 128, transferMode: "DMA" },
+  { blockSizeB: 256, transferMode: "CPU" },
+  { blockSizeB: 256, transferMode: "DMA" },
+];
+
 export const AutoAnalyzeTab: React.FC<AutoAnalyzeTabProps> = ({
   currentConfig,
   onApplyConfig,
   onNavigateToSimulator,
 }) => {
+  const resultCardRef = useRef<HTMLDivElement | null>(null);
+
   const [isSweeping, setIsSweeping] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(100);
+  const [currentStepText, setCurrentStepText] = useState<string>("");
+  const [hasRunSweep, setHasRunSweep] = useState<boolean>(true);
+
+  // Pre-seed baseline results
   const [results, setResults] = useState<SweepResult[]>(() => {
-    // Run initial baseline sweep so results are instantly viewable
-    return SweepEngine.runSweep(currentConfig, 1500);
+    return SweepEngine.runSweep(currentConfig, 1200);
   });
   const [analysis, setAnalysis] = useState<AnalysisSummary>(() => {
-    const initialResults = SweepEngine.runSweep(currentConfig, 1500);
-    return SweepEngine.analyze(initialResults, currentConfig.quality);
+    const initial = SweepEngine.runSweep(currentConfig, 1200);
+    return SweepEngine.analyze(initial, currentConfig.quality);
   });
 
-  const handleRunSweep = () => {
+  // Smooth async parameter sweep that yields to the browser on every step
+  const handleRunSweep = async () => {
     setIsSweeping(true);
     setProgress(0);
+    setCurrentStepText("Initializing multi-variable architectural sweep...");
 
-    // Give UI a moment to show progress
-    setTimeout(() => {
-      const sweepResults = SweepEngine.runSweep(currentConfig, 2000, (pct) => {
-        setProgress(pct);
+    const tempResults: SweepResult[] = [];
+
+    for (let i = 0; i < COMBINATIONS.length; i++) {
+      const combo = COMBINATIONS[i];
+      setCurrentStepText(
+        `Evaluating Combination ${i + 1}/10: ${combo.blockSizeB}B Block Size + ${combo.transferMode} Transfer...`
+      );
+
+      // Yield execution so UI updates smoothly
+      await new Promise((resolve) => setTimeout(resolve, 80));
+
+      const sim = new Simulation({
+        ...currentConfig,
+        blockSizeB: combo.blockSizeB,
+        transferMode: combo.transferMode,
+        seed: currentConfig.seed,
       });
-      const summary = SweepEngine.analyze(sweepResults, currentConfig.quality);
-      setResults(sweepResults);
-      setAnalysis(summary);
-      setIsSweeping(false);
-      setProgress(100);
-    }, 150);
+
+      sim.step(1500);
+      const m = sim.getMetrics();
+      const score = m.amat * 10 - m.cpuUtilizationFree * 0.5;
+
+      tempResults.push({
+        blockSizeB: combo.blockSizeB,
+        transferMode: combo.transferMode,
+        hitRatio: m.hitRatio,
+        missRatio: m.missRatio,
+        amat: m.amat,
+        cpi: m.cpi,
+        cpuUtilizationFree: m.cpuUtilizationFree,
+        isBuffering: m.isBuffering,
+        score,
+      });
+
+      setProgress(Math.round(((i + 1) / COMBINATIONS.length) * 100));
+    }
+
+    const summary = SweepEngine.analyze(tempResults, currentConfig.quality);
+    setResults(tempResults);
+    setAnalysis(summary);
+    setIsSweeping(false);
+    setProgress(100);
+    setHasRunSweep(true);
+    setCurrentStepText("Sweep complete! Optimal architecture identified.");
+
+    // Smoothly scroll down to the result card so user immediately sees what opened
+    setTimeout(() => {
+      if (resultCardRef.current) {
+        resultCardRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 100);
   };
 
-  const bestResult = results.find(
-    (r) =>
-      r.blockSizeB === analysis.bestConfig.blockSizeB &&
-      r.transferMode === analysis.bestConfig.transferMode
-  ) || results[0];
+  const bestResult =
+    results.find(
+      (r) =>
+        r.blockSizeB === analysis.bestConfig.blockSizeB &&
+        r.transferMode === analysis.bestConfig.transferMode
+    ) || results[0];
 
   return (
     <div className="space-y-6">
@@ -69,27 +131,38 @@ export const AutoAnalyzeTab: React.FC<AutoAnalyzeTabProps> = ({
           <button
             onClick={handleRunSweep}
             disabled={isSweeping}
-            className="btn-primary text-xs font-mono font-bold py-3 px-6 shadow-[3px_3px_0_#171717] hover:shadow-[5px_5px_0_#171717] active:translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer self-start md:self-auto min-w-[240px]"
+            className={`text-xs font-mono font-bold py-3 px-6 rounded-lg border-2 border-[#171717] shadow-[3px_3px_0_#171717] hover:shadow-[5px_5px_0_#171717] active:translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer self-start md:self-auto min-w-[240px] transition-all ${
+              isSweeping
+                ? "bg-[#2457FF] text-white cursor-wait"
+                : "bg-[#D7FF38] text-[#171717] hover:bg-[#C5F024]"
+            }`}
           >
-            <Play size={14} className={isSweeping ? "animate-spin" : "fill-current"} />
-            <span>
-              {isSweeping
-                ? `SWEEPING ARCHITECTURES (${progress}%)...`
-                : "RUN PARAMETER SWEEP"}
-            </span>
+            {isSweeping ? (
+              <>
+                <Loader2 size={15} className="animate-spin" />
+                <span>SWEEPING ({progress}%)...</span>
+              </>
+            ) : (
+              <>
+                <Play size={14} className="fill-current" />
+                <span>RUN PARAMETER SWEEP</span>
+              </>
+            )}
           </button>
         </div>
 
-        {/* Progress indicator */}
+        {/* Live Sweeping Progress Indicator */}
         {isSweeping && (
-          <div className="mt-4 space-y-1">
-            <div className="flex justify-between text-[10px] font-mono font-bold text-[#5A6372]">
-              <span>Simulating 10 Architectural Combinations (PRNG fair seed)...</span>
-              <span>{progress}%</span>
+          <div className="mt-4 p-3 bg-[#F5F5F0] border-2 border-[#171717] rounded-lg space-y-2">
+            <div className="flex justify-between items-center text-xs font-mono font-bold text-[#171717]">
+              <span>{currentStepText}</span>
+              <span className="bg-[#2457FF] text-white px-2 py-0.5 rounded text-[10px]">
+                {progress}%
+              </span>
             </div>
-            <div className="w-full bg-[#E5E5E0] h-2 rounded-full overflow-hidden border border-[#171717]">
+            <div className="w-full bg-[#E5E5E0] h-2.5 rounded-full overflow-hidden border border-[#171717]">
               <div
-                className="bg-[#2457FF] h-full transition-all duration-150"
+                className="bg-[#2457FF] h-full transition-all duration-100 ease-out"
                 style={{ width: `${progress}%` }}
               />
             </div>
@@ -98,47 +171,74 @@ export const AutoAnalyzeTab: React.FC<AutoAnalyzeTabProps> = ({
       </div>
 
       {/* The Single Result Card Answering Sir's Exact Question */}
-      <div className="card-tactile p-6 bg-[#FFFFFF] border-2 border-[#171717] space-y-6">
-        {/* Result Header & Winner Announcement */}
-        <div className="border-b-2 border-[#171717]/10 pb-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#5A6372] block">
-                Evaluation Result & Optimal Configuration
-              </span>
-              <div className="flex items-center gap-3">
-                <h3 className="font-display text-2xl font-black text-[#171717]">
-                  WINNER: {analysis.bestConfig.blockSizeB}B Block Size + {analysis.bestConfig.transferMode} Transfer Mode
-                </h3>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  onApplyConfig({
-                    blockSizeB: analysis.bestConfig.blockSizeB,
-                    transferMode: analysis.bestConfig.transferMode,
-                  });
-                  if (onNavigateToSimulator) onNavigateToSimulator();
-                }}
-                className="px-3.5 py-1.5 bg-[#D7FF38] text-[#171717] font-mono text-xs font-bold rounded border-2 border-[#171717] shadow-[2px_2px_0_#171717] hover:bg-[#C5F024] cursor-pointer flex items-center gap-1.5"
-              >
-                <span>Apply to Simulator</span>
-                <ArrowUpRight size={13} />
-              </button>
-            </div>
-          </div>
-
-          {/* The Clear Explanatory Sentence Requested */}
-          <div className="mt-4 p-4 bg-[#F5F5F0] border-2 border-[#171717] rounded-lg">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#5A6372] block mb-1">
-              Architectural Explanation (Why This Configuration Wins)
+      <div
+        ref={resultCardRef}
+        className="card-tactile p-6 bg-[#FFFFFF] border-2 border-[#171717] space-y-6 scroll-mt-6"
+      >
+        {/* Status Notification */}
+        <div className="flex items-center justify-between pb-3 border-b-2 border-[#171717]/10 flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <div className="w-2.5 h-2.5 rounded-full bg-[#00875A] animate-pulse"></div>
+            <span className="font-mono text-xs font-bold text-[#171717]">
+              SWEEP COMPLETE: 10/10 Combinations Tested on Fair PRNG Seed
             </span>
-            <p className="font-mono text-sm font-bold text-[#171717] leading-relaxed">
-              {analysis.bestConfig.blockSizeB}B blocks with {analysis.bestConfig.transferMode} mode provide the lowest global AMAT ({bestResult?.amat.toFixed(2)} cycles) with a {bestResult?.hitRatio.toFixed(1)}% hit ratio while leaving {bestResult?.cpuUtilizationFree.toFixed(1)}% of CPU capacity completely free for video decoding, resolving the spatial locality vs. bus latency trade-off.
-            </p>
           </div>
+
+          <button
+            onClick={() => {
+              onApplyConfig({
+                blockSizeB: analysis.bestConfig.blockSizeB,
+                transferMode: analysis.bestConfig.transferMode,
+              });
+              if (onNavigateToSimulator) onNavigateToSimulator();
+            }}
+            className="px-4 py-2 bg-[#D7FF38] hover:bg-[#C5F024] text-[#171717] font-mono text-xs font-bold rounded-lg border-2 border-[#171717] shadow-[2px_2px_0_#171717] cursor-pointer flex items-center gap-1.5 transition-all active:translate-y-0.5"
+          >
+            <span>Open in 3D Simulator</span>
+            <ArrowUpRight size={14} />
+          </button>
+        </div>
+
+        {/* Winner Announcement Banner */}
+        <div className="p-4 bg-[#171717] text-white rounded-xl border-2 border-[#171717] shadow-[4px_4px_0_#2457FF] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 bg-[#D7FF38] text-[#171717] rounded font-mono text-[10px] font-bold">
+                OPTIMAL ARCHITECTURE
+              </span>
+              <span className="text-[11px] font-mono text-[#8E99A8]">
+                Lowest Global AMAT & Maximum CPU Headroom
+              </span>
+            </div>
+            <h3 className="font-display text-2xl font-black text-white">
+              WINNER: {analysis.bestConfig.blockSizeB}B Block Size + {analysis.bestConfig.transferMode} Hardware Transfer
+            </h3>
+          </div>
+
+          <div className="flex items-center gap-3 font-mono text-xs shrink-0">
+            <div className="p-2 bg-[#262626] rounded border border-[#525252] text-center">
+              <span className="text-[9px] text-[#A3A3A3] block uppercase">AMAT Latency</span>
+              <span className="text-sm font-bold text-[#D7FF38]">{bestResult?.amat.toFixed(2)} c</span>
+            </div>
+            <div className="p-2 bg-[#262626] rounded border border-[#525252] text-center">
+              <span className="text-[9px] text-[#A3A3A3] block uppercase">Hit Ratio</span>
+              <span className="text-sm font-bold text-white">{bestResult?.hitRatio.toFixed(1)}%</span>
+            </div>
+            <div className="p-2 bg-[#262626] rounded border border-[#525252] text-center">
+              <span className="text-[9px] text-[#A3A3A3] block uppercase">CPU Free</span>
+              <span className="text-sm font-bold text-[#2457FF]">{bestResult?.cpuUtilizationFree.toFixed(1)}%</span>
+            </div>
+          </div>
+        </div>
+
+        {/* The Clear Explanatory Sentence Requested */}
+        <div className="p-4 bg-[#F5F5F0] border-2 border-[#171717] rounded-lg">
+          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#5A6372] block mb-1">
+            Architectural Explanation (Why This Configuration Wins)
+          </span>
+          <p className="font-mono text-sm font-bold text-[#171717] leading-relaxed">
+            {analysis.bestConfig.blockSizeB}B blocks with {analysis.bestConfig.transferMode} mode provide the lowest global AMAT ({bestResult?.amat.toFixed(2)} cycles) with a {bestResult?.hitRatio.toFixed(1)}% hit ratio while leaving {bestResult?.cpuUtilizationFree.toFixed(1)}% of CPU capacity completely free for video decoding, resolving the spatial locality vs. bus latency trade-off.
+          </p>
         </div>
 
         {/* Detailed Effect Determination Breakdown */}
@@ -265,4 +365,3 @@ export const AutoAnalyzeTab: React.FC<AutoAnalyzeTabProps> = ({
     </div>
   );
 };
-
