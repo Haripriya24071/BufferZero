@@ -227,6 +227,9 @@ export const Motherboard3D: React.FC<Motherboard3DProps> = ({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.25;
     rendererRef.current = renderer;
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.style.display = "block";
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
@@ -1688,15 +1691,21 @@ export const Motherboard3D: React.FC<Motherboard3DProps> = ({
       if (!container || !camera || !renderer) return;
       const newW = container.clientWidth;
       const newH = container.clientHeight;
+      if (newW === 0 || newH === 0) return;
       camera.aspect = newW / newH;
       camera.updateProjectionMatrix();
-      renderer.setSize(newW, newH);
+      renderer.setSize(newW, newH, false);
     };
 
+    const resizeObserver = new ResizeObserver(() => {
+      handleResize();
+    });
+    resizeObserver.observe(container);
     window.addEventListener("resize", handleResize);
 
     // Cleanup
     return () => {
+      resizeObserver.disconnect();
       window.removeEventListener("resize", handleResize);
       if (reqIdRef.current) cancelAnimationFrame(reqIdRef.current);
       renderer.dispose();
