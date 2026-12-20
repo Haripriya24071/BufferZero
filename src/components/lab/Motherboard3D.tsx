@@ -1839,7 +1839,7 @@ export const Motherboard3D: React.FC<Motherboard3DProps> = ({
         }`}
       >
         {/* Three.js Canvas Container */}
-        <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+        <div ref={mountRef} className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing" />
 
         {/* Sleek Minimal HUD Capsule (Clean, single-line, uncluttered) */}
         <div className="absolute top-3 left-3 pointer-events-none z-10 flex items-center gap-2.5 font-mono text-[11px] bg-[#0A0D14]/85 text-white px-3 py-1.5 rounded-lg border border-[#2A303A] backdrop-blur-md shadow-lg">
